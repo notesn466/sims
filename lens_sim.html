@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convex Lens Optical Bench Simulator</title>
+<meta name="claude:search" content="Realistic optical bench simulator for finding the focal length of a convex lens by the u-v method. Drag the object needle, lens and image needle along a steel bench, look through the lens, remove parallax by moving your eye, record readings and plot the u-v graph. Includes index error and reading errors like a real lab.">
+<style>
+:root{--bg:#eef0f3;--card:#fff;--ink:#1d2433;--mut:#5f6675;--line:#d0d4db;--acc:#c62828;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13161c;--card:#1e222a;--ink:#e8e6e1;--mut:#a3a8b3;--line:#353a45;--acc:#ff6b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13161c;--card:#1e222a;--ink:#e8e6e1;--mut:#a3a8b3;--line:#353a45;--acc:#ff6b6b;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:10px}
+h1{font-size:19px;margin:4px 0}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}
+svg{width:100%;height:auto;display:block;touch-action:none}.g{display:grid;grid-template-columns:1fr 300px;gap:10px}@media(max-width:760px){.g{grid-template-columns:1fr}}
+button{font:inherit;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:2px;cursor:pointer}
+.ctl{display:grid;grid-template-columns:110px auto 1fr;gap:6px;align-items:center;margin:4px 0}.mut{color:var(--mut);font-size:13px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px}td,th{border:1px solid var(--line);padding:5px;text-align:center}
+#msg{font-weight:600;min-height:2.8em}.tabs button.on{background:#1f3864;color:#fff}
+</style></head><body><main>
+<h1>Focal Length of a Convex Lens — Optical Bench (u–v method)</h1>
+<div class="card"><svg id="bench" viewBox="0 0 1000 330"></svg><div class="mut">Drag any upright along the bench, or use the fine buttons. Read positions at the red index mark of each upright.</div></div>
+<div class="g"><div class="card">
+<div class="ctl"><b>Object needle</b><span><button data-k="O" data-d="-0.1">−</button><button data-k="O" data-d="0.1">+</button></span><span class="mut">fine 1 mm</span></div>
+<div class="ctl"><b>Lens</b><span><button data-k="L" data-d="-0.1">−</button><button data-k="L" data-d="0.1">+</button></span></div>
+<div class="ctl"><b>Image needle</b><span><button data-k="I" data-d="-0.1">−</button><button data-k="I" data-d="0.1">+</button></span></div>
+<div class="ctl"><b>Ray diagram</b><label><input id="rays" type="checkbox" checked> show</label><span class="mut">hide it to practise like the real lab</span></div>
+<div class="ctl"><b>Your eye</b><input id="e" type="range" min="-1" max="1" step="0.02" value="0"><span class="mut">slide left ↔ right</span></div>
+<p id="msg"></p>
+<button id="rec">Record reading</button><button id="new">New lens</button><button id="idx">Check index error</button><button id="rev">Show true f</button></div>
+<div class="card"><b>View through the lens</b><svg id="eye" viewBox="0 0 280 280"></svg>
+<div class="mut">Pink: inverted image of object needle. Steel: image needle. Move your eye; when both tips move together there is no parallax.</div></div></div>
+<div class="card wrap"><table><thead><tr><th>#</th><th>O (cm)</th><th>L (cm)</th><th>I (cm)</th><th>u (cm)</th><th>v (cm)</th><th>f (cm)</th></tr></thead><tbody id="tb"></tbody></table><p id="mean" class="mut">Take at least 5 readings with different object positions.</p></div>
+<div class="card"><b>u – v graph</b> <span class="mut">(|u| vs v; the line u = v cuts the curve at (2f, 2f))</span><svg id="gr" viewBox="0 0 420 300"></svg></div>
+</main><script>
+const $=id=>document.getElementById(id);let F,ie,tol,rows=[],P={O:12,L:40,I:80};const X=p=>50+p*9,ya=125,yb=250;
+function newLens(){F=+(10+Math.random()*10).toFixed(1);const r=()=>+(Math.random()*0.6-0.3).toFixed(1);ie={O:r(),L:r(),I:r()};tol=0.15+Math.random()*0.15;rows=[];tab();draw()}
+function up(p,k){const x=X(p);return `<g data-u="${k}" style="cursor:ew-resize"><rect x="${x-22}" y="${yb-6}" width="44" height="20" rx="3" fill="url(#cr)" stroke="#333"/><circle cx="${x+18}" cy="${yb+4}" r="6" fill="#222"/><rect x="${x-4}" y="${k=='L'?ya+66:k=='O'?ya+2:ya+2}" width="8" height="${yb-6-(k=='L'?ya+66:ya+2)}" fill="url(#rod)"/><path d="M${x} ${yb+16}l-5 8h10z" fill="#c62828"/><rect x="${x-26}" y="${yb-10}" width="52" height="40" fill="transparent"/></g>`}
+function draw(){const{O,L,I}=P,u=L-O,e=+$('e').value;let s=`<defs><linearGradient id="rod" x1="0" x2="1"><stop offset="0" stop-color="#6d6d6d"/><stop offset=".5" stop-color="#eee"/><stop offset="1" stop-color="#666"/></linearGradient><linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa3ad"/><stop offset="1" stop-color="#555d66"/></linearGradient><linearGradient id="rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dde2"/><stop offset=".5" stop-color="#8a9199"/><stop offset="1" stop-color="#4b5158"/></linearGradient></defs>
+<rect x="60" y="${yb+44}" width="14" height="34" fill="#3a3f45"/><rect x="926" y="${yb+44}" width="14" height="34" fill="#3a3f45"/><rect x="40" y="${yb+14}" width="920" height="12" fill="url(#rail)" rx="3"/><rect x="40" y="${yb+30}" width="920" height="14" fill="url(#rail)" rx="3"/><rect x="50" y="${yb+26}" width="900" height="0" />`;
+s+=`<rect x="46" y="${yb+44}" width="908" height="0"/><rect x="44" y="${yb+26}" width="912" height="18" fill="#f6f1dc" stroke="#999"/>`;
+for(let k=0;k<=1000;k++){const p=k/10,h=k%100?k%50?k%10?3:6:8:11;if(k%10==0||true){if(k%10==0||(k%10!=0&&false))s+=`<line x1="${X(p)}" y1="${yb+26}" x2="${X(p)}" y2="${yb+26+h}" stroke="#222" stroke-width="${k%100?.5:1}"/>`;}if(k%100==0)s+=`<text x="${X(p)}" y="${yb+42}" font-size="9" text-anchor="middle">${p}</text>`}
+s+=`<line x1="40" y1="${ya}" x2="960" y2="${ya}" stroke="#9aa" stroke-dasharray="4 5"/>`;
+s+=up(O,'O')+`<line x1="${X(O)}" y1="${ya+4}" x2="${X(O)}" y2="${ya-42}" stroke="#555" stroke-width="2"/><circle cx="${X(O)}" cy="${ya+6}" r="4" fill="#d4a017"/><path d="M${X(O)} ${ya-48}l-2 7h4z" fill="#555"/>`;
+s+=up(L,'L')+`<circle cx="${X(L)}" cy="${ya}" r="66" fill="none" stroke="#2b2b2b" stroke-width="8" transform="translate(${X(L)},0) scale(.22,1) translate(${-X(L)},0)"/><ellipse cx="${X(L)}" cy="${ya}" rx="6" ry="60" fill="#bfe1f5" fill-opacity=".75" stroke="#4a90c2"/>`;
+s+=up(I,'I')+`<line x1="${X(I)}" y1="${ya+44}" x2="${X(I)}" y2="${ya+2}" stroke="#555" stroke-width="2"/><circle cx="${X(I)}" cy="${ya+46}" r="4" fill="#d4a017"/><path d="M${X(I)} ${ya-3}l-2 7h4z" fill="#555"/>`;
+s+=`<text x="${X(O)}" y="${ya-56}" font-size="12" text-anchor="middle">O</text><text x="${X(L)}" y="${ya-74}" font-size="12" text-anchor="middle">L</text><text x="${X(I)}" y="${ya-12}" font-size="12" text-anchor="middle">I</text>`;
+if($('rays').checked&&u>0){const xo=X(O),xl=X(L),t=ya-48,ext=(x1,y1,x2,y2)=>{const k=(y2-y1)/(x2-x1);return `${x1},${y1} 960,${y1+k*(960-x1)}`};
+ s+=`<g stroke-width="1.4" fill="none" opacity=".85"><polyline stroke="#e67e22" points="${xo},${t} ${xl},${t} ${ext(xl,t,X(L+F),ya)}"/><polyline stroke="#2e86de" points="${xo},${t} ${ext(xo,t,xl,ya)}"/>`;
+ if(u>F){const yl=ya+(ya-t)*F/(u-F);s+=`<polyline stroke="#27ae60" points="${xo},${t} ${xl},${yl} 960,${yl}"/>`}s+=`</g>`;
+ [[-2,'2F'],[-1,'F'],[1,'F'],[2,'2F']].forEach(([m,n])=>{const x=X(L+m*F);if(x>45&&x<955)s+=`<circle cx="${x}" cy="${ya}" r="3.5" fill="#8e44ad"/><text x="${x}" y="${ya+16}" font-size="11" text-anchor="middle" fill="#8e44ad">${n}</text>`});
+ if(u>F){const v=u*F/(u-F),Im=L+v,h=48*v/u;if(Im<99)s+=`<line x1="${X(Im)}" y1="${ya}" x2="${X(Im)}" y2="${ya+h}" stroke="#c62828" stroke-width="2.5" stroke-dasharray="5 3"/><text x="${X(Im)+6}" y="${ya+Math.min(h,180)/2}" font-size="11" fill="#c62828">image</text>`}}
+$('bench').innerHTML=s;
+let msg,d=null,hi=0;
+if(u<=0)msg='The lens must be to the right of the object needle.';
+else if(u<=F)msg='No real image: the object is within the focal length. Move the object needle away from the lens.';
+else{const v=u*F/(u-F),Im=L+v;hi=46*v/u;
+ if(Im>99)msg='The image forms beyond the end of the bench. Move the lens or the object needle.';
+ else{d=I-Im;msg=Math.abs(d)<tol?'✔ No parallax — the tips move together. Record this reading.':(e==0?'Move your eye left and right to test for parallax.':'Parallax! The tip farther from your eye moves with your eye. Adjust the image needle.')}}
+$('msg').textContent=msg;
+let v2=`<defs><radialGradient id="lf"><stop offset="0" stop-color="#2a4a60"/><stop offset="1" stop-color="#0b1620"/></radialGradient><clipPath id="c"><circle cx="140" cy="140" r="128"/></clipPath></defs><circle cx="140" cy="140" r="134" fill="#222"/><circle cx="140" cy="140" r="128" fill="url(#lf)"/><g clip-path="url(#c)">`;
+if(d!==null){const sh=Math.abs(d)<tol?0:Math.max(-110,Math.min(110,d*e*18)),bl=Math.min(4,Math.abs(d)*0.6),ih=Math.min(110,hi*1.6);
+ v2+=`<line x1="140" y1="${140-ih-30}" x2="140" y2="138" stroke="#ff9e9e" stroke-width="4" style="filter:blur(${bl}px)"/><path d="M140 142l-5-12h10z" fill="#ff9e9e" style="filter:blur(${bl}px)"/>
+ <line x1="${140+sh}" y1="290" x2="${140+sh}" y2="146" stroke="#d8dde3" stroke-width="4"/><path d="M${140+sh} 140l-5 12h10z" fill="#d8dde3"/>`}
+else v2+=`<text x="140" y="145" fill="#9ab" font-size="14" text-anchor="middle">No clear image</text>`;
+$('eye').innerHTML=v2+`</g>`}
+function tab(){$('tb').innerHTML=rows.map((r,n)=>`<tr><td>${n+1}</td>${r.map((x,j)=>`<td>${j==3?'−':j==4?'+':''}${x}</td>`).join('')}</tr>`).join('');
+ $('mean').textContent=rows.length?'Mean f = '+(rows.reduce((a,r)=>a+ +r[5],0)/rows.length).toFixed(2)+' cm':'Take at least 5 readings with different object positions.';graph()}
+function graph(){let s=`<line x1="40" y1="260" x2="410" y2="260" stroke="currentColor"/><line x1="40" y1="260" x2="40" y2="10" stroke="currentColor"/><text x="400" y="290" font-size="12" fill="currentColor">|u| (cm)</text><text x="4" y="14" font-size="12" fill="currentColor">v</text>`;
+ const m=Math.max(60,...rows.flatMap(r=>[+r[3],+r[4]])),S=v=>v/m*240;
+ for(let t=0;t<=m;t+=10)s+=`<text x="${40+S(t)}" y="275" font-size="9" text-anchor="middle" fill="currentColor">${t}</text><text x="34" y="${263-S(t)}" font-size="9" text-anchor="end" fill="currentColor">${t}</text>`;
+ s+=`<line x1="40" y1="260" x2="${40+S(m)}" y2="${260-S(m)}" stroke="#999" stroke-dasharray="4 4"/>`;
+ [...rows].sort((a,b)=>a[3]-b[3]).forEach(r=>s+=`<circle cx="${40+S(+r[3])}" cy="${260-S(+r[4])}" r="4" fill="#c62828"/>`);$('gr').innerHTML=s}
+$('rec').onclick=()=>{const u=P.L-P.O,v=P.I-P.L;if(u<=0||v<=0)return;const c=k=>(P[k]+ie[k]),O=+c('O').toFixed(1),L=+c('L').toFixed(1),I=+c('I').toFixed(1),uu=L-O,vv=I-L;
+ rows.push([O.toFixed(1),L.toFixed(1),I.toFixed(1),uu.toFixed(1),vv.toFixed(1),(uu*vv/(uu+vv)).toFixed(2)]);tab()};
+$('new').onclick=newLens;$('rev').onclick=()=>alertBox(`True focal length = ${F} cm`);
+$('idx').onclick=()=>alertBox(`Index marks read off by: O ${ie.O} cm, L ${ie.L} cm, I ${ie.I} cm. Find it by measuring a knitting needle of known length; subtract it from readings.`);
+function alertBox(t){$('msg').textContent=t}
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{P[b.dataset.k]=Math.min(98,Math.max(2,+(P[b.dataset.k]+ +b.dataset.d).toFixed(1)));draw()});
+let drag=null;const sv=$('bench');sv.onpointerdown=ev=>{const g=ev.target.closest('[data-u]');if(g){drag=g.dataset.u;sv.setPointerCapture(ev.pointerId)}};
+sv.onpointermove=ev=>{if(!drag)return;const r=sv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*1000;P[drag]=Math.min(98,Math.max(2,Math.round((x-50)/9*10)/10));draw()};
+sv.onpointerup=()=>drag=null;$('e').oninput=draw;$('rays').onchange=draw;newLens();
+</script></body></html>
